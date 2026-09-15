@@ -1,0 +1,53 @@
+按下面顺序执行。关键是：`wsl --shutdown` 必须在 Windows PowerShell 中运行，不是在 WSL 终端里。
+
+### 1. 在 WSL 中释放空闲空间
+
+```bash
+sudo fstrim -av
+exit
+```
+
+### 2. 在 Windows PowerShell 中关闭 WSL
+
+打开 PowerShell（最好“以管理员身份运行”）：
+
+```powershell
+wsl --shutdown
+wsl --list --running
+```
+
+第二条命令没有运行中的发行版才可以继续。
+
+### 3. 压缩 Ubuntu 的 VHDX 文件
+
+```powershell
+$Vhdx = "C:\Users\JackYee\AppData\Local\Packages\CanonicalGroupLimited.Ubuntu_79rhkp1fndgsc\LocalState\ext4.vhdx"
+
+Test-Path $Vhdx
+```
+
+如果返回 `True`，执行：
+
+```powershell
+@"
+select vdisk file="$Vhdx"
+compact vdisk
+exit
+"@ | diskpart
+```
+
+看到：
+
+```text
+DiskPart successfully compacted the virtual disk file
+```
+
+就说明压缩完成。
+
+如果仍然提示“另一个程序正在使用此文件”，请关闭 Ubuntu、VS Code、文件资源管理器中打开的 WSL 目录，然后再次执行：
+
+```powershell
+wsl --shutdown
+```
+
+再重复压缩命令。
