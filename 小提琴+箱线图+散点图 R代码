@@ -148,3 +148,384 @@ pdf(file = "DEL_p01_4LIN_3_outgroup.pdf", height = 6, width = 4,)
 print(p)
 dev.off()
 
+
+
+
+# ============================================================
+# Genome_size：C 组与 W 组差异分析
+# ============================================================
+
+packages <- c(
+  "ggplot2",
+  "dplyr",
+  "ggpubr",
+  "gghalves",
+  "scales"
+)
+
+new_packages <- packages[
+  !(packages %in% installed.packages()[, "Package"])
+]
+
+if (length(new_packages) > 0) {
+  install.packages(
+    new_packages,
+    repos = "https://cloud.r-project.org"
+  )
+}
+
+library(ggplot2)
+library(dplyr)
+library(ggpubr)
+library(gghalves)
+library(scales)
+
+# ============================================================
+# 1. 输入 Genome_size 数据
+# ============================================================
+
+data <- data.frame(
+  Genome = c(
+    "C-J-LYJG",
+    "C-Y-BYYG",
+    "C-Y-YLYS",
+    "C-D-ZYH",
+    "C-S-TXTG",
+    "W-DRS-A",
+    "W-DRS-B",
+    "W-RX-A",
+    "W-RX-B",
+    "W-SFZ-A",
+    "W-SFZ-B"
+  ),
+  
+  Genome_size_bp = c(
+    733263510,
+    701583971,
+    728847628,
+    731849656,
+    701658970,
+    737930989,
+    700228895,
+    708113076,
+    715315952,
+    723392161,
+    711559292
+  )
+)
+
+# ============================================================
+# 2. 设置分组并转换为 Mb
+# ============================================================
+
+data <- data %>%
+  mutate(
+    Group = ifelse(
+      grepl("^C-", Genome),
+      "C",
+      "W"
+    ),
+    
+    Genome_size_Mb = Genome_size_bp / 1000000
+  )
+
+data$Group <- factor(
+  data$Group,
+  levels = c("C", "W")
+)
+
+print(data)
+
+# ============================================================
+# 3. 描述性统计
+# ============================================================
+
+summary_data <- data %>%
+  group_by(Group) %>%
+  summarise(
+    n = n(),
+    Mean_Mb = mean(Genome_size_Mb),
+    SD_Mb = sd(Genome_size_Mb),
+    Median_Mb = median(Genome_size_Mb),
+    Minimum_Mb = min(Genome_size_Mb),
+    Maximum_Mb = max(Genome_size_Mb),
+    .groups = "drop"
+  )
+
+print(summary_data)
+
+write.table(
+  summary_data,
+  "Genome_size_C_W_summary.tsv",
+  sep = "\t",
+  quote = FALSE,
+  row.names = FALSE
+)
+
+# ============================================================
+# 4. Welch t 检验
+# ============================================================
+
+test_result <- t.test(
+  Genome_size_Mb ~ Group,
+  data = data,
+  var.equal = FALSE
+)
+
+print(test_result)
+
+p_value <- test_result$p.value
+
+p_text <- paste0(
+  "P = ",
+  format.pval(
+    p_value,
+    digits = 3,
+    eps = 0.001
+  )
+)
+
+p_signif <- ifelse(
+  p_value < 0.001,
+  "***",
+  ifelse(
+    p_value < 0.01,
+    "**",
+    ifelse(
+      p_value < 0.05,
+      "*",
+      "ns"
+    )
+  )
+)
+
+test_output <- data.frame(
+  Group1 = "C",
+  Group2 = "W",
+  
+  Mean_C_Mb = mean(
+    data$Genome_size_Mb[
+      data$Group == "C"
+    ]
+  ),
+  
+  Mean_W_Mb = mean(
+    data$Genome_size_Mb[
+      data$Group == "W"
+    ]
+  ),
+  
+  Difference_Mb =
+    mean(
+      data$Genome_size_Mb[
+        data$Group == "C"
+      ]
+    ) -
+    mean(
+      data$Genome_size_Mb[
+        data$Group == "W"
+      ]
+    ),
+  
+  t_value = unname(test_result$statistic),
+  df = unname(test_result$parameter),
+  p_value = p_value,
+  Significance = p_signif
+)
+
+print(test_output)
+
+write.table(
+  test_output,
+  "Genome_size_C_vs_W_Welch_t_test.tsv",
+  sep = "\t",
+  quote = FALSE,
+  row.names = FALSE
+)
+
+# ============================================================
+# 5. 设置颜色和纵坐标
+# ============================================================
+
+fill_colors <- c(
+  "C" = "#E68079",
+  "W" = "#43B5B1"
+)
+
+Y_LIMITS <- c(660, 775)
+Y_BREAKS <- seq(660, 770, by = 10)
+
+SIGNIF_Y <- 750
+P_TEXT_Y <- 756
+
+# ============================================================
+# 6. 绘制雨云图
+# ============================================================
+
+p <- ggplot(
+  data,
+  aes(
+    x = Group,
+    y = Genome_size_Mb,
+    fill = Group
+  )
+) +
+  
+  geom_half_violin(
+    side = "r",
+    position = position_nudge(x = 0.15),
+    alpha = 0.9,
+    colour = NA,
+    scale = "area",
+    width = 0.9,
+    trim = FALSE
+  ) +
+  
+  geom_boxplot(
+    width = 0.04,
+    position = position_nudge(x = 0.15),
+    fill = "white",
+    colour = "black",
+    outlier.shape = NA,
+    linewidth = 0.35
+  ) +
+  
+  geom_point(
+    aes(color = Group),
+    position = position_nudge(x = -0.15),
+    size = 3,
+    alpha = 0.9,
+    show.legend = FALSE
+  ) +
+  
+  stat_summary(
+    fun = mean,
+    geom = "point",
+    position = position_nudge(x = 0.15),
+    shape = 23,
+    size = 2.5,
+    fill = "red",
+    colour = "black",
+    stroke = 0.5
+  ) +
+  
+  # 显示显著性括号和星号
+  stat_compare_means(
+    comparisons = list(
+      c("C", "W")
+    ),
+    method = "t.test",
+    method.args = list(
+      var.equal = FALSE
+    ),
+    label = "p.signif",
+    hide.ns = FALSE,
+    label.y = SIGNIF_Y,
+    tip.length = 0.02,
+    bracket.size = 0.5,
+    size = 5
+  ) +
+  
+  # 显示具体 P 值
+  annotate(
+    "text",
+    x = 1.5,
+    y = P_TEXT_Y,
+    label = p_text,
+    size = 4,
+    fontface = "bold"
+  ) +
+  
+  scale_fill_manual(
+    values = fill_colors
+  ) +
+  
+  scale_color_manual(
+    values = fill_colors,
+    guide = "none"
+  ) +
+  
+  scale_y_continuous(
+    name = "Genome size (Mb)",
+    breaks = Y_BREAKS,
+    labels = scales::label_number(
+      accuracy = 1
+    ),
+    expand = c(0, 0)
+  ) +
+  
+  coord_cartesian(
+    ylim = Y_LIMITS,
+    clip = "off"
+  ) +
+  
+  labs(
+    title = "Genome size between C and W groups",
+    x = NULL,
+    fill = NULL
+  ) +
+  
+  theme_bw(
+    base_size = 12
+  ) +
+  
+  theme(
+    legend.position = "none",
+    
+    plot.title = element_text(
+      size = 14,
+      face = "bold",
+      hjust = 0.5
+    ),
+    
+    axis.title = element_text(
+      size = 12,
+      face = "bold",
+      colour = "black"
+    ),
+    
+    axis.text = element_text(
+      size = 11,
+      face = "bold",
+      colour = "black"
+    ),
+    
+    panel.grid = element_blank(),
+    
+    panel.border = element_rect(
+      colour = "black",
+      fill = NA,
+      linewidth = 0.7
+    ),
+    
+    plot.margin = margin(
+      t = 20,
+      r = 15,
+      b = 10,
+      l = 10
+    )
+  )
+
+# ============================================================
+# 7. 显示并保存图形
+# ============================================================
+
+print(p)
+
+ggsave(
+  "Genome_size_C_vs_W.pdf",
+  p,
+  width = 5,
+  height = 6,
+  units = "in"
+)
+
+ggsave(
+  "Genome_size_C_vs_W.png",
+  p,
+  width = 5,
+  height = 6,
+  units = "in",
+  dpi = 600,
+  bg = "white"
+)
