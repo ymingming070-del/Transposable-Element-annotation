@@ -1,0 +1,11 @@
+1、TE annotation
+conda activate EDTA
+# 准备 Osmanthus_fragrans.fasta、Osmanthus_fragrans.cds
+# 对所有桂花基因组进行EDTA注释
+nohup perl EDTA.pl --genome Osmanthus_fragrans.fasta --species others --overwrite 0 --cds Osmanthus_fragrans.cds --sensitive 1 --anno 1 --evaluate 0 --threads 20 --u 2.78e-9 > Osmanthus_fragrans.EDTA.log 2>&1 &
+
+2、Construct a pan-genome TE library
+# 对所得到的基因组EDTA文件合并
+# 准备 Osmanthus_fragrans.EDTA 结果文件夹、genome_list.txt（每行一个基因组fasta路径）
+no sh panEDTA_construct.sh -g genome_list.txt -t 20 > panEDTA_construct.log 2>&1 &
+no sh panEDTA_reanno.sh -g genome_list.txt -t 20 > panEDTA_reanno.log 2>&1 &
