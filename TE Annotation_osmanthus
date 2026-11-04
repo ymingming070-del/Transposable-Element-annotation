@@ -9,3 +9,5 @@ nohup perl EDTA.pl --genome Osmanthus_fragrans.fasta --species others --overwrit
 # 准备 Osmanthus_fragrans.EDTA 结果文件夹、genome_list.txt（每行一个基因组fasta路径）
 no sh panEDTA_construct.sh -g genome_list.txt -t 20 > panEDTA_construct.log 2>&1 &
 no sh panEDTA_reanno.sh -g genome_list.txt -t 20 > panEDTA_reanno.log 2>&1 &
+# 版本更新（构建泛库和重新注释）
+nohup sh /home/yjc/miniforge3/envs/EDTA2.3_official/share/EDTA/panEDTA.sh -g genome_list.txt -t 19 -a 1 > panEDTA.log 2>&1 &
